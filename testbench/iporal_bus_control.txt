@@ -1,0 +1,163 @@
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+entity iporal_bus_control is
+    Port (
+        clk          : in  STD_LOGIC;
+        reset        : in  STD_LOGIC;
+        -- Interfaz de Bus
+        bus_addr     : in  STD_LOGIC_VECTOR(7 downto 0);
+        bus_data_in  : in  STD_LOGIC_VECTOR(7 downto 0);
+        bus_we       : in  STD_LOGIC;
+        bus_rd       : in  STD_LOGIC;
+        bus_data_out : out STD_LOGIC_VECTOR(7 downto 0);
+        
+        -- Señales hacia la ALU de 4 bits
+        alu_A        : out STD_LOGIC_VECTOR(3 downto 0);
+        alu_B        : out STD_LOGIC_VECTOR(3 downto 0);
+        alu_SEL      : out STD_LOGIC_VECTOR(2 downto 0);
+        alu_R        : in  STD_LOGIC_VECTOR(3 downto 0);
+        alu_Z        : in  STD_LOGIC;
+        alu_C        : in  STD_LOGIC;
+        alu_V        : in  STD_LOGIC;
+        alu_N        : in  STD_LOGIC;
+        
+        -- Banderas de control y estado globales
+        flag_ready   : out STD_LOGIC;
+        flag_error   : out STD_LOGIC;
+        iporal_start : out STD_LOGIC;
+        iporal_done  : in  STD_LOGIC
+    );
+end iporal_bus_control;
+
+architecture Behavioral of iporal_bus_control is
+
+    signal reg_control  : STD_LOGIC_VECTOR(7 downto 0);
+    signal reg_status   : STD_LOGIC_VECTOR(7 downto 0);
+    signal reg_operandA : STD_LOGIC_VECTOR(3 downto 0);
+    signal reg_operandB : STD_LOGIC_VECTOR(3 downto 0);
+    signal reg_sel      : STD_LOGIC_VECTOR(2 downto 0);
+
+    type state_type is (IDLE, PROCESSING, DONE_STATE);
+    signal current_state, next_state : state_type;
+
+begin
+
+    -- 1. Mapeo de registros de entrada mediante el bus
+    process(clk, reset)
+    begin
+        if reset = '1' then
+            reg_control  <= (others => '0');
+            reg_operandA <= (others => '0');
+            reg_operandB <= (others => '0');
+            reg_sel      <= (others => '0');
+        elsif rising_edge(clk) then
+            if bus_we = '1' then
+                case bus_addr(1 downto 0) is
+                    when "00" =>
+                        reg_control <= bus_data_in;
+                    when "01" =>
+                        reg_operandA <= bus_data_in(3 downto 0);
+                        reg_operandB <= bus_data_in(7 downto 4);
+                    when "10" =>
+                        reg_sel <= bus_data_in(2 downto 0);
+                    when others =>
+                        null;
+                end case;
+            end if;
+        end if;
+    end process;
+
+    -- Conexión hacia los puertos de la ALU
+    alu_A   <= reg_operandA;
+    alu_B   <= reg_operandB;
+    alu_SEL <= reg_sel;
+
+    -- 2. Multiplexor de lectura del Bus
+    process(bus_addr, reg_control, reg_operandA, reg_operandB, reg_sel, reg_status, alu_R)
+    begin
+        case bus_addr(1 downto 0) is
+            when "00" =>
+                bus_data_out <= reg_control;
+            when "01" =>
+                bus_data_out <= (reg_operandB & reg_operandA);
+            when "10" =>
+                bus_data_out <= reg_status;
+            when "11" =>
+                bus_data_out <= "0000" & alu_R;
+            when others =>
+                bus_data_out <= (others => '0');
+        end case;
+    end process;
+
+    -- 3. Actualización de banderas de estado y estatus de la ALU
+    process(clk, reset)
+    begin
+        if reset = '1' then
+            reg_status <= (others => '0');
+        elsif rising_edge(clk) then
+            if current_state = PROCESSING then
+                reg_status(0) <= '1';
+            else
+                reg_status(0) <= '0';
+            end if;
+
+            if current_state = DONE_STATE then
+                reg_status(1) <= '1';
+            else
+                reg_status(1) <= '0';
+            end if;
+
+            reg_status(2) <= alu_Z;
+            reg_status(3) <= alu_C;
+            reg_status(4) <= alu_V;
+            reg_status(5) <= alu_N;
+        end if;
+    end process;
+
+    -- 4. Registro secuencial de la FSM
+    process(clk, reset)
+    begin
+        if reset = '1' then
+            current_state <= IDLE;
+        elsif rising_edge(clk) then
+            current_state <= next_state;
+        end if;
+    end process;
+
+    -- 5. Lógica de transición de estados
+    process(current_state, reg_control, iporal_done)
+    begin
+        next_state   <= current_state;
+        iporal_start <= '0';
+        flag_ready   <= '0';
+        flag_error   <= '0';
+
+        case current_state is
+            when IDLE =>
+                flag_ready <= '1';
+                if reg_control(0) = '1' then
+                    iporal_start <= '1';
+                    next_state   <= PROCESSING;
+                end if;
+
+            when PROCESSING =>
+                flag_ready <= '0';
+                if iporal_done = '1' then
+                    next_state <= DONE_STATE;
+                end if;
+
+            when DONE_STATE =>
+                flag_ready <= '1';
+                flag_error <= '0';
+                if reg_control(0) = '0' then
+                    next_state <= IDLE;
+                end if;
+
+            when others =>
+                next_state <= IDLE;
+        end case;
+    end process;
+
+end Behavioral;

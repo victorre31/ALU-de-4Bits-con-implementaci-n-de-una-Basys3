@@ -1,0 +1,67 @@
+-- Módulo: alu_top
+-- Descripción: ALU combinacional de 4 bits para FPGA Basys 3.
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity alu_top is
+    port (
+        A      : in  std_logic_vector(3 downto 0);
+        B      : in  std_logic_vector(3 downto 0);
+        SEL    : in  std_logic_vector(2 downto 0);
+        R      : out std_logic_vector(3 downto 0);
+        Z      : out std_logic;
+        C      : out std_logic;
+        V      : out std_logic;
+        N      : out std_logic;
+        CMP_GT : out std_logic;
+        CMP_EQ : out std_logic;
+        CMP_LT : out std_logic
+    );
+end entity;
+
+architecture structural of alu_top is
+    component ripple_adder4 is
+        port (a, b : in std_logic_vector(3 downto 0); subtract : in std_logic;
+              result : out std_logic_vector(3 downto 0); carry, overflow : out std_logic);
+    end component;
+    component logic_unit is
+        port (a, b : in std_logic_vector(3 downto 0);
+              and_r, or_r, xor_r, not_a_r : out std_logic_vector(3 downto 0));
+    end component;
+    component comparator4 is
+        port (a, b : in std_logic_vector(3 downto 0); gt, eq, lt : out std_logic);
+    end component;
+    component mux_select is
+        port (sel : in std_logic_vector(2 downto 0);
+              add_r, sub_r, and_r, or_r, xor_r, not_a_r, shift_l_r : in std_logic_vector(3 downto 0);
+              result : out std_logic_vector(3 downto 0));
+    end component;
+    component flag_gen is
+        port (result : in std_logic_vector(3 downto 0); sel : in std_logic_vector(2 downto 0);
+              carry_add, overflow_add, carry_sub, overflow_sub : in std_logic;
+              z, c, v, n : out std_logic);
+    end component;
+
+    signal add_r, sub_r                    : std_logic_vector(3 downto 0);
+    signal and_r, or_r, xor_r, not_a_r     : std_logic_vector(3 downto 0);
+    signal shift_l_r, result_i             : std_logic_vector(3 downto 0);
+    signal c_add, v_add, c_sub, v_sub       : std_logic;
+    signal gt_i, eq_i, lt_i                 : std_logic;
+begin
+    ADDER: ripple_adder4 port map(A, B, '0', add_r, c_add, v_add);
+    SUBTR: ripple_adder4 port map(A, B, '1', sub_r, c_sub, v_sub);
+    LOGIC: logic_unit   port map(A, B, and_r, or_r, xor_r, not_a_r);
+    COMP : comparator4  port map(A, B, gt_i, eq_i, lt_i);
+
+    shift_l_r <= A(2 downto 0) & '0';
+
+    MUX: mux_select port map(SEL, add_r, sub_r, and_r, or_r, xor_r,
+                             not_a_r, shift_l_r, result_i);
+    FLAGS: flag_gen port map(result_i, SEL, c_add, v_add, c_sub, v_sub,
+                             Z, C, V, N);
+
+    R <= result_i;
+    CMP_GT <= gt_i when SEL = "111" else '0';
+    CMP_EQ <= eq_i when SEL = "111" else '0';
+    CMP_LT <= lt_i when SEL = "111" else '0';
+end architecture;

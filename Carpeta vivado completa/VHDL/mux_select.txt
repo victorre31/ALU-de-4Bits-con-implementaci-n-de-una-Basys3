@@ -1,0 +1,35 @@
+-- Módulo: mux_select
+-- Descripción: Selección de una de las ocho operaciones de la ALU.
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity mux_select is
+    port (
+        sel       : in  std_logic_vector(2 downto 0);
+        add_r     : in  std_logic_vector(3 downto 0);
+        sub_r     : in  std_logic_vector(3 downto 0);
+        and_r     : in  std_logic_vector(3 downto 0);
+        or_r      : in  std_logic_vector(3 downto 0);
+        xor_r     : in  std_logic_vector(3 downto 0);
+        not_a_r   : in  std_logic_vector(3 downto 0);
+        shift_l_r : in  std_logic_vector(3 downto 0);
+        result    : out std_logic_vector(3 downto 0)
+    );
+end entity;
+
+architecture rtl of mux_select is
+begin
+    process(sel, add_r, sub_r, and_r, or_r, xor_r, not_a_r, shift_l_r)
+    begin
+        case sel is
+            when "000" => result <= add_r;
+            when "001" => result <= sub_r;
+            when "010" => result <= and_r;
+            when "011" => result <= or_r;
+            when "100" => result <= xor_r;
+            when "101" => result <= not_a_r;
+            when "110" => result <= shift_l_r;
+            when others => result <= (others => '0'); -- comparación
+        end case;
+    end process;
+end architecture;

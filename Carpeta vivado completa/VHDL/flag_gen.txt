@@ -1,0 +1,40 @@
+-- Módulo: flag_gen
+-- Descripción: Generación de banderas Z, C, V y N.
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity flag_gen is
+    port (
+        result       : in  std_logic_vector(3 downto 0);
+        sel          : in  std_logic_vector(2 downto 0);
+        carry_add    : in  std_logic;
+        overflow_add : in  std_logic;
+        carry_sub    : in  std_logic;
+        overflow_sub : in  std_logic;
+        z            : out std_logic;
+        c            : out std_logic;
+        v            : out std_logic;
+        n            : out std_logic
+    );
+end entity;
+
+architecture rtl of flag_gen is
+begin
+    z <= '1' when result = "0000" else '0';
+    n <= result(3);
+
+    process(sel, carry_add, overflow_add, carry_sub, overflow_sub)
+    begin
+        c <= '0';
+        v <= '0';
+        case sel is
+            when "000" =>
+                c <= carry_add;
+                v <= overflow_add;
+            when "001" =>
+                c <= carry_sub; -- en resta representa ausencia de préstamo
+                v <= overflow_sub;
+            when others => null;
+        end case;
+    end process;
+end architecture;

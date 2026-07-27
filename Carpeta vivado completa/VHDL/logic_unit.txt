@@ -1,0 +1,23 @@
+-- Módulo: logic_unit
+-- Descripción: Operaciones lógicas bit a bit.
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity logic_unit is
+    port (
+        a       : in  std_logic_vector(3 downto 0);
+        b       : in  std_logic_vector(3 downto 0);
+        and_r   : out std_logic_vector(3 downto 0);
+        or_r    : out std_logic_vector(3 downto 0);
+        xor_r   : out std_logic_vector(3 downto 0);
+        not_a_r : out std_logic_vector(3 downto 0)
+    );
+end entity;
+
+architecture rtl of logic_unit is
+begin
+    and_r   <= a and b;
+    or_r    <= a or b;
+    xor_r   <= a xor b;
+    not_a_r <= not a;
+end architecture;

@@ -1,0 +1,22 @@
+-- Módulo: comparator4
+-- Descripción: Comparador sin signo de 4 bits.
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+entity comparator4 is
+    port (
+        a  : in  std_logic_vector(3 downto 0);
+        b  : in  std_logic_vector(3 downto 0);
+        gt : out std_logic;
+        eq : out std_logic;
+        lt : out std_logic
+    );
+end entity;
+
+architecture rtl of comparator4 is
+begin
+    gt <= '1' when unsigned(a) > unsigned(b) else '0';
+    eq <= '1' when a = b else '0';
+    lt <= '1' when unsigned(a) < unsigned(b) else '0';
+end architecture;

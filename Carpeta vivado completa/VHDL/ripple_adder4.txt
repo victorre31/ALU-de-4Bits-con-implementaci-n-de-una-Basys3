@@ -1,0 +1,35 @@
+-- Módulo: ripple_adder4
+-- Descripción: Sumador/restador ripple-carry de 4 bits.
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity ripple_adder4 is
+    port (
+        a        : in  std_logic_vector(3 downto 0);
+        b        : in  std_logic_vector(3 downto 0);
+        subtract : in  std_logic;
+        result   : out std_logic_vector(3 downto 0);
+        carry    : out std_logic;
+        overflow : out std_logic
+    );
+end entity;
+
+architecture structural of ripple_adder4 is
+    component full_adder is
+        port (a, b, cin : in std_logic; sum, cout : out std_logic);
+    end component;
+
+    signal bx : std_logic_vector(3 downto 0);
+    signal c  : std_logic_vector(4 downto 0);
+begin
+    bx   <= b xor (subtract & subtract & subtract & subtract);
+    c(0) <= subtract;
+
+    FA0: full_adder port map(a(0), bx(0), c(0), result(0), c(1));
+    FA1: full_adder port map(a(1), bx(1), c(1), result(1), c(2));
+    FA2: full_adder port map(a(2), bx(2), c(2), result(2), c(3));
+    FA3: full_adder port map(a(3), bx(3), c(3), result(3), c(4));
+
+    carry    <= c(4);
+    overflow <= c(3) xor c(4);
+end architecture;
